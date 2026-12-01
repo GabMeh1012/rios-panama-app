@@ -1,0 +1,683 @@
+/* ---------------------------------------------------------------------------
+   Comunidad: lista de canales (ComunidadScreen), chat de cada río (ChatRioScreen),
+   acceso desde la ficha del río y vista previa en Inicio.
+   Usa los mismos colores de index.css (variables --navy, --teal, etc.).
+   --------------------------------------------------------------------------- */
+
+/* Texto solo para lectores de pantalla (etiquetas de campos sin texto visible). */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.com-titulo {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #16302f;
+}
+
+.com-subtitulo {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.com-zona {
+  margin: 14px 16px 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.com-canal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  background: #fff;
+  border: none;
+  border-bottom: 1px solid var(--bg);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.com-canal:hover {
+  background: #f6faf9;
+}
+
+.com-canal.general {
+  width: calc(100% - 28px);
+  margin: 6px 14px 4px;
+  padding: 12px;
+  background: var(--teal-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.com-canal-icono {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--teal-bg);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.com-canal-icono.general {
+  background: var(--navy);
+  color: #fff;
+}
+
+.com-canal-icono.vacio {
+  background: var(--bg);
+  color: var(--text-secondary);
+}
+
+.com-canal-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.com-canal-fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.com-canal-nombre {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.com-canal-alerta {
+  color: var(--red);
+  display: inline-flex;
+}
+
+.com-canal-hora {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.com-canal-hora.nueva {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.com-canal-previa {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.com-canal-previa.nueva {
+  font-weight: 600;
+  color: #16302f;
+}
+
+.com-canal-previa.vacia {
+  font-style: italic;
+}
+
+.com-canal-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.com-no-leidos {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.com-aviso-error {
+  margin: 6px 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.com-aviso-error button {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Chat: ocupa la pantalla entre su encabezado y la barra inferior. */
+.com-chat {
+  flex: none;
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.com-chat-header {
+  background: linear-gradient(135deg, var(--navy), var(--teal) 75%);
+  color: #fff;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.com-chat-volver {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.com-chat-nombre {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.com-chat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.com-chat-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.com-chat-ficha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 16px;
+  background: var(--teal-bg);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--teal);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* column-reverse: la conversación arranca abajo y se queda ahí al llegar mensajes. */
+.com-chat-mensajes {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  background: #f6faf9;
+}
+
+.com-chat-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+
+.com-chat-estado {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0;
+}
+
+.com-chat-pildora {
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--teal);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.com-chat-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 40px 22px;
+}
+
+.com-chat-vacio-icono {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--teal-bg);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.com-chat-vacio h2 {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.com-chat-vacio p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.com-chat-dia {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.com-chat-dia span {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.com-msg {
+  display: flex;
+  max-width: 86%;
+}
+
+.com-msg.otro {
+  align-items: flex-end;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.com-msg.mio {
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-end;
+  max-width: 82%;
+}
+
+.com-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.com-msg-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: 0 4px 3px;
+}
+
+.com-msg-meta b {
+  color: #16302f;
+}
+
+.com-msg-fila {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.com-burbuja {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 16px 4px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.com-burbuja.mia {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+  border-radius: 16px 16px 4px 16px;
+}
+
+.com-burbuja.mia.fallida {
+  background: var(--text-secondary);
+  border-color: var(--text-secondary);
+}
+
+.com-msg-opciones {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.com-msg-opciones:hover,
+.com-msg-opciones[aria-expanded="true"] {
+  background: var(--gray-bg);
+}
+
+.com-msg-menu {
+  margin-top: 4px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(10, 61, 71, 0.12);
+  overflow: hidden;
+}
+
+.com-msg-menu button {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--red);
+  text-align: left;
+  cursor: pointer;
+}
+
+.com-msg-estado {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin: 3px 4px 0;
+}
+
+.com-msg-estado.ok {
+  color: var(--teal);
+}
+
+.com-msg-estado.fallo {
+  color: var(--red);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.com-msg-estado.fallo button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--red);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.com-chat-aviso {
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 12px;
+  padding: 7px 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.com-chat-caja {
+  border-top: 1px solid var(--border);
+  background: #fff;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.com-chat-caja input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 22px;
+  font-size: 13.5px;
+  font-family: inherit;
+  background: #fff;
+  color: #16302f;
+}
+
+.com-chat-contador {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  text-align: right;
+  margin: 3px 6px 0 0;
+}
+
+.com-chat-enviar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: var(--teal);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.com-chat-enviar:disabled {
+  background: #9fb3b0;
+  cursor: not-allowed;
+}
+
+.com-chat-caja.columna {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 12px 14px 10px;
+}
+
+.com-chat-caja.columna p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.com-chat-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border-radius: 23px;
+  border: none;
+  background: linear-gradient(135deg, var(--navy), var(--teal));
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Acceso al chat desde la ficha del río. */
+.com-acceso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  margin: 12px 0;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--navy), var(--teal));
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(10, 61, 71, 0.18);
+}
+
+.com-acceso-icono {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.com-acceso-sub {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.com-acceso-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Vista previa de la Comunidad en Inicio. */
+.com-previa {
+  margin: 0 14px 14px;
+  background: var(--gray-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.com-previa p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.com-previa-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+
+.com-previa-ver {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  border-radius: 22px;
+  background: #fff;
+  border: 1.5px solid var(--teal);
+  color: var(--teal);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
