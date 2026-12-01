@@ -120,7 +120,7 @@ export default function MapaScreen({ reports, usuario, vista, ultimosMensajes = 
     return (
       <div
         key={r.id}
-        className={`report-card ${r.severidad} ${r.severidad === "critico" ? "urgente" : ""} ${r.autor ? "ciudadano" : ""}`}
+        className={`report-card ${r.severidad} ${r.severidad === "critico" ? "urgente" : ""}`}
         onClick={() => onSelect(r)}
       >
         <span className={`report-card-icon ${r.severidad}`}>

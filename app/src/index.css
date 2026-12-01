@@ -358,12 +358,6 @@ body {
   box-shadow: 0 4px 14px rgba(214, 69, 69, 0.16);
 }
 
-/* Reportado por un usuario real de la app (tiene autor) en vez de venir de
-   los datos de ejemplo — mismo lenguaje visual que la leyenda del mapa. */
-.report-card.ciudadano {
-  border-left-style: dashed;
-}
-
 .report-card-icon {
   width: 42px;
   height: 42px;

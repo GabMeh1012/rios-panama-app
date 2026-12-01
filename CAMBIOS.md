@@ -6,7 +6,7 @@ Este documento reúne lo que ya se hizo, lo que falta por hacer y lo que existe 
 
 - **App:** React, carpeta `rios-panama-app 2.0`
 - **API:** Java y Spring Boot, carpeta `rios-panama-api`
-- **Base de datos:** PostgreSQL en Supabase, migraciones V1 a V12 (la V11 y la V12 se aplican al reiniciar la API)
+- **Base de datos:** PostgreSQL en Supabase, migraciones V1 a V13 (todas aplicadas)
 
 ## Resumen
 
@@ -17,13 +17,13 @@ Este documento reúne lo que ya se hizo, lo que falta por hacer y lo que existe 
 | 📋 Hay que realizar | Ríos desde la base, reportes duplicados, publicación y otras funciones |
 | ⏸️ Para después o fuera del alcance | Panel de administrador, reportes sin conexión y recuperar contraseña por correo |
 
-**Siguiente paso:** reiniciar la API y probar un reporte completo con la API y la base reales (sección 1.9).
+**Siguiente paso:** completar las pruebas de la sección 1.11.
 
 ---
 
 # 1. Cambios realizados
 
-Solo las secciones 1.4 y 1.6 cambian la base de datos, con las migraciones V11 y V12.
+Solo las secciones 1.4, 1.6 y 1.9 cambian la base de datos, con las migraciones V11, V12 y V13.
 
 ## 1.1 Foco crítico calculado en el servidor
 
@@ -93,7 +93,24 @@ Se agregaron 4 noticias (12 en total). Todas muestran la fecha en que las public
 
 **App:** `seedReports.js`, `MapaScreen.jsx`, `fecha.js`
 
-## 1.8 Qué se probó
+## 1.8 Ríos en el mapa del formulario
+
+El mapa de "Nuevo reporte" muestra los ríos registrados en azul, con su nombre al acercarse, y una lista para ubicar cada uno. Elegir un río no marca el punto: solo mueve el mapa.
+
+**App:** `RiosEnMapa.jsx` (nuevo), `NuevoReporteScreen.jsx`
+
+## 1.9 Río Abajo
+
+Se agregó el Río Abajo, que cruza San Miguelito y pasa a unos 500 m de su estación del metro. No tiene reportes de ejemplo. Su trazo incluye la quebrada que pasa junto a la estación y desemboca en él (1.8 km): los reportes a 500 m o menos de ella se asignan al Río Abajo.
+
+**Fuentes:** Alcaldía de Panamá, Plan Estratégico Distrital (2021), Anexo 1, tablas 1 y 29; trazo y corregimiento, © colaboradores de OpenStreetMap.
+
+**API:** `V13__rio_abajo.sql` (nuevo)
+**App:** `riosTrazos.json`, `seedReports.js`, `riosInfo.js`
+
+También se quitó la línea entrecortada de las tarjetas con autor (`index.css`, `MapaScreen.jsx`): ya dicen quién reportó.
+
+## 1.10 Qué se probó
 
 | Prueba | Resultado |
 |---|---|
@@ -105,10 +122,11 @@ Se agregaron 4 noticias (12 en total). Todas muestran la fecha en que las public
 
 Estas pruebas se ejecutaron fuera del proyecto y **no quedaron incluidas en él**.
 
-## 1.9 Qué falta probar
+## 1.11 Qué falta probar
 
-- [ ] Reiniciar la API para que tome las correcciones de la sección 1.2 y aplique la V11 y la V12.
-- [ ] Crear un reporte con foto y verlo en "Mis reportes". En la última consulta, la base tenía 0 reportes con foto y 0 con autor.
+- [x] Reiniciar la API: aplicó la V11, la V12 y la V13.
+- [x] Crear un reporte con foto: quedó en la base, con su foto y su autor.
+- [ ] Verlo en "Mis reportes".
 - [ ] Fallar el login 3 veces y comprobar que el cuarto intento se bloquea.
 - [ ] Cambiar el estado de un reporte y ver su historial. La base tenía 0 cambios registrados.
 - [ ] Probar cámara, galería, GPS y pop-ups en un celular.
@@ -156,7 +174,7 @@ Funciones y trabajos que todavía no existen.
 |---|---|---|
 | **Guardar el proyecto en git** | La carpeta principal, la API y la 2.0 no están en un repositorio. Agregar `.gitignore` y no subir claves | 30 min |
 | **Leer los ríos desde la base** | La app usa listas fijas (`riosConocidos` y `riosInfo.js`) y no llama a `GET /api/rios`. Guardar la última lista en el dispositivo como respaldo. | 1 día |
-| **Evitar reportes duplicados** | Un código único por reporte (UUID), con una migración V13. Si la API recibe un código repetido, devuelve el reporte que ya existe | 3-4 h |
+| **Evitar reportes duplicados** | Un código único por reporte (UUID), con una migración V14. Si la API recibe un código repetido, devuelve el reporte que ya existe | 3-4 h |
 | **Publicar la API y la app** | Incluye la configuración de la sección 2.4 | 1-2 días |
 
 ## 3.2 Funciones para el usuario
@@ -201,7 +219,7 @@ Funciones y trabajos que todavía no existen.
 # 5. Orden recomendado
 
 1. Guardar el proyecto en git.
-2. Reiniciar la API y completar las pruebas de la sección 1.9.
+2. Reiniciar la API y completar las pruebas de la sección 1.11.
 3. Corregir las fallas de la sección 2.1.
 4. Evitar los reportes duplicados.
 5. Leer los ríos desde la base.
@@ -219,6 +237,10 @@ Están en la carpeta principal. Cada una contiene el código **anterior** a ese 
 | `respaldo-antes-foco-critico` | App y API antes del foco crítico |
 | `respaldo-antes-correcciones` | App y API antes de las 7 correcciones |
 | `respaldo-antes-popups` | App antes de los pop-ups |
+| `respaldo-antes-rayas` | Los archivos que cambiaron al quitar las rayas de las tarjetas |
+| `respaldo-antes-quebrada` | Los archivos que cambiaron por la quebrada del Río Abajo |
+| `respaldo-antes-rio-abajo` | Los archivos que cambiaron por el Río Abajo |
+| `respaldo-antes-rios-formulario` | Los archivos que cambiaron por los ríos en el formulario |
 | `respaldo-antes-noticias` | Los archivos que cambiaron por las noticias y el Río Santa María |
 | `respaldo-antes-500m` | Los archivos que cambiaron por la distancia de 500 m |
 | `respaldo-antes-curundu` | Los archivos existentes que cambiaron por el Río Curundú |

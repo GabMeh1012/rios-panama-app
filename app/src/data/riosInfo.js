@@ -26,6 +26,16 @@ export const infoGeneralRios = {
     usoPrincipal: "Recibe el drenaje pluvial urbano de la ciudad de Panamá; su parte final está canalizada y desemboca cerca del puerto de Balboa",
     fuente: "Alcaldía de Panamá, Plan Estratégico Distrital (2021) · Universidad de Panamá, revista REICIT",
   },
+  // Fuente: el mismo documento de la Alcaldía, tablas 1 y 29 y ficha de la microcuenca 29.
+  // Mismos datos que la migración V13.
+  "Río Abajo": {
+    cuenca: "N.º 142 · Ríos entre el Caimito y el Juan Díaz (microcuenca del Río Abajo)",
+    superficie: "23.14 km² (microcuenca)",
+    longitud: "12.50 km",
+    vertiente: "Pacífico",
+    usoPrincipal: "Drena una zona urbanizada casi en su totalidad, entre San Miguelito y la ciudad de Panamá; desemboca en la Bahía de Panamá",
+    fuente: "Alcaldía de Panamá, Plan Estratégico Distrital (2021)",
+  },
   "Río Pacora": {
     cuenca: "N.º 146 · Río Pacora",
     superficie: "388 km²",

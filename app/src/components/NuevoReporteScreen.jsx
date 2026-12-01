@@ -4,6 +4,8 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { tiposContaminacion, marcasCategorias, identificarRio, DISTANCIA_MAXIMA_RIO } from "../data/seedReports";
 import TipoIcon from "./TipoIcon";
+import RiosEnMapa from "./RiosEnMapa";
+import { riosTrazos } from "../data/riosTrazos";
 import { comprimirFoto, tamanoLegible } from "../utils/imagen";
 
 const pinIcon = new L.DivIcon({
@@ -12,6 +14,8 @@ const pinIcon = new L.DivIcon({
   iconSize: [18, 18],
   iconAnchor: [9, 18],
 });
+
+const nombresRios = Object.keys(riosTrazos).sort((a, b) => a.localeCompare(b, "es"));
 
 const CENTRO_PANAMA = [8.6, -80.2];
 // Para marcar el punto con un toque hay que estar cerca: con el mapa alejado, un toque
@@ -51,6 +55,7 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
   const camaraRef = useRef(null);
   const galeriaRef = useRef(null);
   const [buscandoGps, setBuscandoGps] = useState(false);
+  const [rioEnfocado, setRioEnfocado] = useState(""); // río elegido en la lista, solo para ubicarlo en el mapa
   const [nombreDetectado, setNombreDetectado] = useState(null);
   const [tiposSeleccionados, setTiposSeleccionados] = useState([]);
   const [categoriaMarca, setCategoriaMarca] = useState(marcasCategorias[0].id);
@@ -126,7 +131,7 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
   function pedirUbicacion() {
     const pedido = ++pedidoGps.current;
     if (!navigator.geolocation) {
-      pedirPuntoManual(CENTRO_PANAMA, 7, "Este dispositivo no permite usar el GPS.");
+      pedirPuntoManual(CENTRO_PANAMA, 6, "Este dispositivo no permite usar el GPS.");
       return;
     }
     setBuscandoGps(true);
@@ -135,7 +140,7 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
     let respondio = false;
     setTimeout(() => {
       if (respondio || pedido !== pedidoGps.current) return;
-      pedirPuntoManual(CENTRO_PANAMA, 7, "No pudimos obtener tu ubicación.");
+      pedirPuntoManual(CENTRO_PANAMA, 6, "No pudimos obtener tu ubicación.");
     }, ESPERA_GPS + 1000);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -148,13 +153,14 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
         }
         setBuscandoGps(false);
         setMapaManual(null);
+        setRioEnfocado("");
         ubicar(latitude, longitude);
         setVistaMapa((v) => v + 1);
       },
       () => {
         respondio = true;
         if (pedido !== pedidoGps.current) return;
-        pedirPuntoManual(CENTRO_PANAMA, 7, "No pudimos obtener tu ubicación.");
+        pedirPuntoManual(CENTRO_PANAMA, 6, "No pudimos obtener tu ubicación.");
       },
       { enableHighAccuracy: true, timeout: ESPERA_GPS, maximumAge: 60000 }
     );
@@ -257,7 +263,24 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
                 {mapaManual.aviso} Marca el punto en el mapa: toca una vez para acercarte y otra vez en el lugar exacto.
               </p>
             )}
-            <div style={{ height: coords ? 130 : 220, borderRadius: 12, overflow: "hidden", marginBottom: 4 }}>
+            <label htmlFor="rio-en-mapa" style={{ display: "block", fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>
+              Los ríos registrados están en azul. Elige uno para verlo en el mapa:
+            </label>
+            <select
+              id="rio-en-mapa"
+              value={rioEnfocado}
+              onChange={(e) => {
+                setRioEnfocado(e.target.value);
+                if (!e.target.value) setVistaMapa((v) => v + 1); // vuelve a la vista inicial o al punto marcado
+              }}
+              style={{ width: "100%", minHeight: 44, fontSize: 16, fontFamily: "inherit", color: "var(--navy)", background: "#fff", border: "1px solid #c9d8d5", borderRadius: 10, padding: "0 10px", marginBottom: 8 }}
+            >
+              <option value="">Todos los ríos</option>
+              {nombresRios.map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+            <div style={{ height: 240, borderRadius: 12, overflow: "hidden", marginBottom: 4 }}>
               <MapContainer
                 key={vistaMapa}
                 center={coords ? [coords.lat, coords.lng] : mapaManual.centro}
@@ -265,6 +288,7 @@ export default function NuevoReporteScreen({ onGuardar, borradorRef }) {
                 style={{ height: "100%", width: "100%" }}
               >
                 <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <RiosEnMapa enfocado={rioEnfocado} />
                 {coords && (
                   <Marker
                     position={[coords.lat, coords.lng]}

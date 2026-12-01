@@ -3,6 +3,7 @@
 // Los datos vienen de OpenStreetMap (© colaboradores de OpenStreetMap, licencia
 // ODbL), simplificados para que pesen poco. El río Chagres aparece en dos
 // partes porque en medio atraviesa el lago Gatún.
+// El Río Abajo incluye la quebrada que pasa junto a la estación San Miguelito.
 import trazos from "./riosTrazos.json";
 
 export const riosTrazos = trazos;

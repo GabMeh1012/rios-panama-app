@@ -194,6 +194,8 @@ export const riosConocidos = [
   // Punto de referencia = la mitad del cauce real (si ya se agregó el trazo con
   // scripts/agregar-rio.mjs); si todavía no está, una posición aproximada.
   { rio: "Río Curundú", provincia: "Ciudad de Panamá", corregimiento: "Curundú", ...(puntoEnFraccion("Río Curundú", 0.5) || { lat: 8.9733, lng: -79.544 }) },
+  // Punto de referencia = sobre su cauce, en el corregimiento Río Abajo (igual que la migración V13).
+  { rio: "Río Abajo", provincia: "Ciudad de Panamá", corregimiento: "Río Abajo", lat: 9.02154, lng: -79.49999 },
 ];
 
 // Un reporte se asigna a un río solo si su punto está a esta distancia (metros) o menos
