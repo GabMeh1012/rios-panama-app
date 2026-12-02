@@ -5,6 +5,7 @@ Monitoreo ciudadano de ríos en Panamá.
 - `app/`: aplicación web (React + Vite)
 - `api/`: API (Java 21 + Spring Boot, PostgreSQL en Supabase)
 - `CAMBIOS.md`: cambios realizados y pendientes
+- `ANALISIS.md`: análisis del sistema por riesgo
 
 ## App
 

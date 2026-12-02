@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReports, esReporteActivo } from "./data/useReports";
-import { leerSesion, guardarSesion, borrarSesion, obtenerUsuarioActual } from "./data/api";
+import { leerSesion, guardarSesion, borrarSesion, obtenerUsuarioActual, idDeCanal } from "./data/api";
 import { useComunidad } from "./data/useComunidad";
 import { riosConocidos } from "./data/seedReports";
 import MapaScreen from "./components/MapaScreen";
@@ -136,6 +136,12 @@ export default function App() {
 
   // Abre el chat de un canal. "desde" es la pantalla a la que vuelve la flecha.
   function abrirCanal(canal, desde = pantalla) {
+    // Ficha abierta desde el chat de este mismo río: se vuelve a ese chat, sin
+    // apilar otro. Si no, la flecha alternaría entre la ficha y el chat sin fin.
+    if (desde === "detalle" && volverA === "chat" && canalAbierto && idDeCanal(canalAbierto) === idDeCanal(canal)) {
+      setPantalla("chat");
+      return;
+    }
     setCanalAbierto(canal);
     setVolverDesdeChat(desde === "detalle" || desde === "mapa" ? desde : "comunidad");
     setMenuAbierto(false);
@@ -150,6 +156,11 @@ export default function App() {
 
   // "Ver ficha del río" desde el chat.
   function verFichaDelCanal(canal) {
+    // Si el chat se abrió desde la ficha de este río, se regresa a esa misma ficha.
+    if (volverDesdeChat === "detalle") {
+      cerrarChat();
+      return;
+    }
     const conocido = riosConocidos.find((r) => r.rio === canal.nombre);
     verRio({
       rio: canal.nombre,

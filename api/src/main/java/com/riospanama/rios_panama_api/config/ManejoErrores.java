@@ -47,7 +47,7 @@ public class ManejoErrores {
     // Foto más grande que el límite de spring.servlet.multipart.max-file-size.
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> fotoMuyGrande(MaxUploadSizeExceededException e) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
                 .body(Map.of("mensaje", "La foto es demasiado grande. Prueba con otra foto."));
     }
 

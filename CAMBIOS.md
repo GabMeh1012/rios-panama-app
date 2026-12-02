@@ -4,6 +4,8 @@
 
 Este documento reúne lo que ya se hizo, lo que falta por hacer y lo que existe pero hay que cambiar.
 
+El análisis completo del sistema, con cada punto por riesgo, está en `ANALISIS.md`.
+
 - **App:** React, carpeta `rios-panama-app 2.0`
 - **API:** Java y Spring Boot, carpeta `rios-panama-api`
 - **Base de datos:** PostgreSQL en Supabase, migraciones V1 a V13 (todas aplicadas)
@@ -109,6 +111,8 @@ Se agregó el Río Abajo, que cruza San Miguelito y pasa a unos 500 m de su esta
 **App:** `riosTrazos.json`, `seedReports.js`, `riosInfo.js`
 
 También se quitó la línea entrecortada de las tarjetas con autor (`index.css`, `MapaScreen.jsx`): ya dicen quién reportó.
+
+Se corrigió un bucle: al abrir la ficha desde el chat del mismo río, la flecha ya no alterna sin fin entre la ficha y el chat (`App.jsx`).
 
 ## 1.10 Qué se probó
 
@@ -237,6 +241,7 @@ Están en la carpeta principal. Cada una contiene el código **anterior** a ese 
 | `respaldo-antes-foco-critico` | App y API antes del foco crítico |
 | `respaldo-antes-correcciones` | App y API antes de las 7 correcciones |
 | `respaldo-antes-popups` | App antes de los pop-ups |
+| `respaldo-antes-bucle` | Los archivos que cambiaron al corregir el bucle de la ficha y el chat |
 | `respaldo-antes-rayas` | Los archivos que cambiaron al quitar las rayas de las tarjetas |
 | `respaldo-antes-quebrada` | Los archivos que cambiaron por la quebrada del Río Abajo |
 | `respaldo-antes-rio-abajo` | Los archivos que cambiaron por el Río Abajo |

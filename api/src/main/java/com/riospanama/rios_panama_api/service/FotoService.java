@@ -101,7 +101,7 @@ public class FotoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Agrega una foto del río.");
         }
         if (archivo.getSize() > BYTES_MAXIMOS_ENTRADA) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "La foto es demasiado grande.");
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "La foto es demasiado grande.");
         }
 
         BufferedImage original = leerImagen(archivo);
@@ -131,7 +131,7 @@ public class FotoService {
                 int alto = lector.getHeight(0);
                 if (ancho > LADO_MAXIMO_ENTRADA || alto > LADO_MAXIMO_ENTRADA
                         || (long) ancho * alto > PIXELES_MAXIMOS_ENTRADA) {
-                    throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
                             "Las dimensiones de la foto son demasiado grandes. Prueba con otra foto.");
                 }
                 return lector.read(0);
