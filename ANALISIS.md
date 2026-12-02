@@ -76,7 +76,7 @@
 
 | # | Problema | Prueba | Tiempo | Estado |
 |---|---|---|---|---|
-| M1 | "Reportes activos" también cuenta los atendidos | 🔵 | 15 min | 🔧 |
+| M1 | "Reportes activos" también contaba los atendidos y los antiguos | 🔵 | 15 min | ✔️ Corregido |
 | M2 | "Punto sin identificar" aparece como un río más en la pestaña Ríos (13 en vez de 12) | 🔵 | 20 min | 🔧 |
 | M3 | Ficha → chat → "Ver ficha" → volver alternaba sin fin entre las dos pantallas | 🔵 | 1 h | ✔️ Corregido |
 | M4 | Tras salir del inicio de sesión con ←, el siguiente inicio lleva a otra pantalla | 🔵 | 15 min | 🔧 |
@@ -113,7 +113,7 @@
 1. C2: quitar la cola y mostrar el error.
 2. C3: cambiar el texto (por ejemplo, "Marcado para la autoridad").
 3. A1: búsqueda sin tildes.
-4. M1, M2, M4, M6 y M7.
+4. M2, M4, M6 y M7.
 
 **Si queda tiempo:** A4, A3 y M5.
 

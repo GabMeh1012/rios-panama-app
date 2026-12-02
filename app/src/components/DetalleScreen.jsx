@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getInfoGeneral, FUENTE_INFO_GENERAL } from "../data/riosInfo";
 import { tiposContaminacion } from "../data/seedReports";
 import { obtenerHistorialEstados } from "../data/api";
+import { esReporteActivo } from "../data/useReports";
 import TipoIcon from "./TipoIcon";
 import { useConfirmar } from "./Confirmacion";
 import { formatearFechaRelativa, etiquetaDia, horaCorta } from "../utils/fecha";
@@ -250,6 +251,8 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
     b.fecha.localeCompare(a.fecha)
   );
   const fechaMasReciente = delMismoRio[0].fecha;
+  // Activos: sin atender y de los últimos 30 días (la misma regla que el foco crítico).
+  const activosDelRio = delMismoRio.filter(esReporteActivo).length;
 
   const maxTotal = Math.max(1, ...tendencia.map((t) => t.total));
   const totalTendencia = tendencia.reduce((a, t) => a + t.total, 0);
@@ -576,23 +579,39 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
             {trazoDelRio && (
               <Polyline positions={trazoDelRio} pathOptions={{ color: COLOR_RIO, weight: 4, opacity: 0.85 }} />
             )}
-            {delMismoRio.map((r) => (
-              <CircleMarker
-                key={r.id}
-                center={[r.lat, r.lng]}
-                radius={7}
-                pathOptions={{ color: colorPorSeveridad[r.severidad], fillOpacity: 0.85, weight: 2 }}
-              >
-                <Tooltip>{labelSeveridad[r.severidad]} · {r.tipo}</Tooltip>
-              </CircleMarker>
-            ))}
+            {delMismoRio.map((r) => {
+              const activo = esReporteActivo(r);
+              let nota = "";
+              if (!activo) nota = r.estado === "atendido" ? " · Atendido" : " · Hace más de 30 días";
+              return (
+                <CircleMarker
+                  key={r.id}
+                  center={[r.lat, r.lng]}
+                  radius={7}
+                  pathOptions={{
+                    color: colorPorSeveridad[r.severidad],
+                    fillOpacity: activo ? 0.85 : 0.3,
+                    opacity: activo ? 1 : 0.75,
+                    dashArray: activo ? null : "3 3",
+                    weight: 2,
+                  }}
+                >
+                  <Tooltip>
+                    {labelSeveridad[r.severidad]} · {r.tipo}
+                    {nota}
+                  </Tooltip>
+                </CircleMarker>
+              );
+            })}
           </MapContainer>
         </div>
         <p style={{ fontSize: 12, fontWeight: 600, margin: "10px 0 2px" }}>
-          {delMismoRio.length} {delMismoRio.length === 1 ? "tramo con reporte activo" : "tramos con reportes activos"}
+          {delMismoRio.length} {delMismoRio.length === 1 ? "reporte en el mapa" : "reportes en el mapa"} · {activosDelRio}{" "}
+          {activosDelRio === 1 ? "activo" : "activos"}
         </p>
         <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: 0 }}>
-          Cada punto representa un tramo de este río reportado por la comunidad, ubicado según sus coordenadas GPS.
+          Cada punto es un reporte, ubicado según sus coordenadas GPS. Activo: sin atender y de los últimos 30 días.
+          Los puntos claros ya se atendieron o son más antiguos.
         </p>
       </div>
 

@@ -114,6 +114,8 @@ También se quitó la línea entrecortada de las tarjetas con autor (`index.css`
 
 Se corrigió un bucle: al abrir la ficha desde el chat del mismo río, la flecha ya no alterna sin fin entre la ficha y el chat (`App.jsx`).
 
+El mapa de la ficha decía "N tramos con reportes activos" contando todos los reportes. Ahora dice "N reportes en el mapa · M activos" (sin atender y de los últimos 30 días, igual que en la pestaña Ríos), y los puntos no activos se ven claros (`DetalleScreen.jsx`).
+
 ## 1.10 Qué se probó
 
 | Prueba | Resultado |
@@ -241,6 +243,7 @@ Están en la carpeta principal. Cada una contiene el código **anterior** a ese 
 | `respaldo-antes-foco-critico` | App y API antes del foco crítico |
 | `respaldo-antes-correcciones` | App y API antes de las 7 correcciones |
 | `respaldo-antes-popups` | App antes de los pop-ups |
+| `respaldo-antes-conteos` | Los archivos que cambiaron al corregir el conteo de activos de la ficha |
 | `respaldo-antes-bucle` | Los archivos que cambiaron al corregir el bucle de la ficha y el chat |
 | `respaldo-antes-rayas` | Los archivos que cambiaron al quitar las rayas de las tarjetas |
 | `respaldo-antes-quebrada` | Los archivos que cambiaron por la quebrada del Río Abajo |
