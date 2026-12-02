@@ -236,21 +236,10 @@ Funciones y trabajos que todavía no existen.
 
 # 6. Copias de seguridad
 
-Están en la carpeta principal. Cada una contiene el código **anterior** a ese cambio.
+Las carpetas `respaldo-antes-...` se borraron el 1 de diciembre de 2026, después de probar los cambios. Las versiones anteriores quedan en el historial de la rama `rios-pty-2.0` en GitHub (desde el commit `d7cde07`).
 
 | Carpeta | Contenido |
 |---|---|
-| `respaldo-antes-foco-critico` | App y API antes del foco crítico |
-| `respaldo-antes-correcciones` | App y API antes de las 7 correcciones |
-| `respaldo-antes-popups` | App antes de los pop-ups |
-| `respaldo-antes-conteos` | Los archivos que cambiaron al corregir el conteo de activos de la ficha |
-| `respaldo-antes-bucle` | Los archivos que cambiaron al corregir el bucle de la ficha y el chat |
-| `respaldo-antes-rayas` | Los archivos que cambiaron al quitar las rayas de las tarjetas |
-| `respaldo-antes-quebrada` | Los archivos que cambiaron por la quebrada del Río Abajo |
-| `respaldo-antes-rio-abajo` | Los archivos que cambiaron por el Río Abajo |
-| `respaldo-antes-rios-formulario` | Los archivos que cambiaron por los ríos en el formulario |
-| `respaldo-antes-noticias` | Los archivos que cambiaron por las noticias y el Río Santa María |
-| `respaldo-antes-500m` | Los archivos que cambiaron por la distancia de 500 m |
-| `respaldo-antes-curundu` | Los archivos existentes que cambiaron por el Río Curundú |
-
-Conviene conservarlas hasta completar las pruebas y guardar el proyecto en git.
+| `rios-panama-app` | App original, conectada al repositorio de GitHub de la versión anterior |
+| `rios-panama-original-respaldo` | Copia completa de `rios-panama-app`. Junto con ella, son las únicas copias de `INFORME_SUPABASE.md`, que no está en GitHub |
+| `rios-panama-github` | Copia local del repositorio de GitHub: aquí se preparan los cambios que se suben |
