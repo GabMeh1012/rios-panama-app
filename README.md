@@ -6,6 +6,8 @@ Monitoreo ciudadano de ríos en Panamá.
 - `api/`: API (Java 21 + Spring Boot, PostgreSQL en Supabase)
 - `CAMBIOS.md`: cambios realizados y pendientes
 - `ANALISIS.md`: análisis del sistema por riesgo
+- `PLAN-ADMINISTRADOR.md`: plan del panel de administración
+- `prototipos/rios-pty-admin-prototipo.html`: prototipo interactivo del panel (datos simulados)
 
 ## App
 
