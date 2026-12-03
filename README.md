@@ -2,7 +2,7 @@
 
 Monitoreo ciudadano de ríos en Panamá.
 
-- `app/`: aplicación web (React + Vite)
+- `app/`: app ciudadana (`index.html`) y panel de administración (`admin.html`), en React + Vite
 - `api/`: API (Java 21 + Spring Boot, PostgreSQL en Supabase)
 - `CAMBIOS.md`: cambios realizados y pendientes
 - `ANALISIS.md`: análisis del sistema por riesgo
@@ -15,6 +15,10 @@ Monitoreo ciudadano de ríos en Panamá.
 2. Copiar `.env.example` como `.env`
 3. `npm install`
 4. `npm run dev`
+5. App ciudadana: http://localhost:5173 · Panel de administración: http://localhost:5173/admin.html
+
+El panel solo admite cuentas con el rol `ADMIN`. El primer administrador se asigna en la base de datos
+(`update usuarios set rol = 'ADMIN' where correo = ...`); los siguientes, desde el panel (Ajustes).
 
 ## API
 

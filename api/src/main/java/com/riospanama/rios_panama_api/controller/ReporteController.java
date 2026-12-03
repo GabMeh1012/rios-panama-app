@@ -34,7 +34,7 @@ public class ReporteController {
         this.reporteService = reporteService;
     }
 
-    // GET /api/reportes -> todos los reportes, del más reciente al más antiguo
+    // GET /api/reportes -> todos los reportes, del más reciente al más antiguo, menos los rechazados
     @GetMapping
     public List<ReporteResponse> listar() {
         return reporteService.listar();
@@ -71,17 +71,24 @@ public class ReporteController {
     // ----- Estado (requiere sesión) -----
 
     // PATCH /api/reportes/12/estado  { "estado": "enviado a autoridad" }
-    // Ciudadano: solo "nuevo" -> "enviado a autoridad". ADMIN: cualquier cambio. 403 si no tiene permiso.
+    // "Escalar a la autoridad": solo "nuevo" -> "enviado a autoridad". Los demás cambios de
+    // estado se hacen en el panel (/api/admin/reportes/{id}/estado).
     @PatchMapping("/{id}/estado")
     public ReporteResponse cambiarEstado(@PathVariable Long id, @RequestBody EstadoRequest solicitud,
                                          @AuthenticationPrincipal Jwt jwt) {
-        boolean esAdmin = "ADMIN".equals(jwt.getClaimAsString("rol"));
-        return reporteService.cambiarEstado(id, solicitud.estado(), Long.valueOf(jwt.getSubject()), esAdmin);
+        return reporteService.escalar(id, solicitud == null ? null : solicitud.estado(), Long.valueOf(jwt.getSubject()));
     }
 
     // GET /api/reportes/12/historial -> cambios de estado, del más reciente al más antiguo (público).
+    // El de un reporte rechazado solo lo ven su autor y los administradores (con sesión).
     @GetMapping("/{id}/historial")
-    public List<CambioEstadoResponse> historial(@PathVariable Long id) {
-        return reporteService.historial(id);
+    public List<CambioEstadoResponse> historial(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return reporteService.historial(id, jwt == null ? null : Long.valueOf(jwt.getSubject()));
+    }
+
+    // GET /api/reportes/mios -> los reportes de la persona, incluidos los rechazados con su motivo.
+    @GetMapping("/mios")
+    public List<ReporteResponse> mios(@AuthenticationPrincipal Jwt jwt) {
+        return reporteService.mios(Long.valueOf(jwt.getSubject()));
     }
 }

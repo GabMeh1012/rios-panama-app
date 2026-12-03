@@ -154,8 +154,24 @@ export function cambiarEstadoReporte(idReporte, estado, token) {
 }
 
 // Historial de cambios de estado: [{ estadoAnterior, estadoNuevo, usuarioNombre, creadoEn }].
-export function obtenerHistorialEstados(idReporte) {
-  return pedir(`/reportes/${idReporte}/historial`);
+// Con sesión, su autor también ve el historial de un reporte rechazado.
+export function obtenerHistorialEstados(idReporte, token = null) {
+  return pedir(`/reportes/${idReporte}/historial`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+}
+
+// "Mis reportes": los de la persona con sesión, incluidos los rechazados con su motivo (motivoRechazo).
+export function obtenerMisReportes(token) {
+  return pedir("/reportes/mios", { headers: { Authorization: `Bearer ${token}` } });
+}
+
+// Regla del foco crítico que configura el administrador: { minReportes, ventanaDias }.
+export function obtenerReglaFoco() {
+  return pedir("/configuracion/alertas");
+}
+
+// true si la API rechazó la acción porque la cuenta está suspendida (bloqueada por un administrador).
+export function esCuentaSuspendida(error) {
+  return error?.status === 403 && /suspendida/i.test(error.message || "");
 }
 
 // Ríos con foco crítico, calculados por la API: [{ rio, total }].

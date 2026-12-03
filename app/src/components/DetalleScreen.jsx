@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 import { getInfoGeneral, FUENTE_INFO_GENERAL } from "../data/riosInfo";
 import { tiposContaminacion } from "../data/seedReports";
 import { obtenerHistorialEstados } from "../data/api";
-import { esReporteActivo } from "../data/useReports";
+import { esReporteActivo, etiquetaEstado } from "../data/useReports";
+
+// Color del punto de cada cambio en el historial del estado.
+const colorHistorial = { atendido: "var(--leve)", rechazado: "var(--critico)", "en revisión": "var(--moderado)" };
 import TipoIcon from "./TipoIcon";
 import { useConfirmar } from "./Confirmacion";
 import { formatearFechaRelativa, etiquetaDia, horaCorta } from "../utils/fecha";
@@ -172,26 +175,27 @@ export default function DetalleScreen(props) {
   return <DetalleConReportes {...props} />;
 }
 
-const etiquetaEstado = { nuevo: "Nuevo", "enviado a autoridad": "Enviado a la autoridad", atendido: "Atendido" };
-
-function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, onCambiarEstado, confirmado, onConfirmar, canal, onAbrirChat }) {
+function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, token, regla, onCambiarEstado, confirmado, onConfirmar, canal, onAbrirChat }) {
   const tema = temaDelRio(report.rio);
   const pedirConfirmacion = useConfirmar();
   const [copiado, setCopiado] = useState(false);
   const [avisoConfirmacion, setAvisoConfirmacion] = useState(""); // error de "Yo también"
-  const [avisoEstado, setAvisoEstado] = useState(""); // error al escalar / marcar atendido
+  const [avisoEstado, setAvisoEstado] = useState(""); // error al escalar a la autoridad
   const [guardando, setGuardando] = useState(false);
   const [historial, setHistorial] = useState([]);
 
-  const esAdmin = usuario?.rol === "ADMIN";
   const esMiReporte = usuario != null && report.usuarioId != null && report.usuarioId === usuario.id;
+  // Un reporte rechazado solo lo ve su autor (desde "Mis reportes"), con el motivo.
+  const rechazado = report.estado === "rechazado";
+  const ventanaDias = regla?.ventanaDias ?? 30;
   // Los reportes de ejemplo sin servidor tienen ids de texto: no existen en la base.
   const enLaBase = typeof report.id === "number";
 
-  // Historial de cambios de estado (quién lo envió a la autoridad, quién lo marcó atendido…).
+  // Historial de cambios de estado (quién lo envió a la autoridad, quién lo revisó…). Con la
+  // sesión, su autor también ve el de un reporte rechazado.
   function cargarHistorial() {
     if (!enLaBase) return;
-    obtenerHistorialEstados(report.id)
+    obtenerHistorialEstados(report.id, token)
       .then(setHistorial)
       .catch(() => setHistorial([]));
   }
@@ -201,7 +205,7 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
     setAvisoEstado("");
     cargarHistorial();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report.id]);
+  }, [report.id, report.estado]);
 
   async function confirmar() {
     if (guardando) return;
@@ -210,23 +214,17 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
     setGuardando(false);
   }
 
-  async function cambiarEstado(estado) {
+  // "Escalar a autoridad". Los demás cambios de estado se hacen en el panel de administración.
+  async function escalar() {
     if (guardando) return;
-    const pregunta =
-      estado === "atendido"
-        ? {
-            titulo: "¿Marcar este reporte como atendido?",
-            texto: "Dejará de contar para las alertas de foco crítico.",
-            aceptar: "Marcar",
-          }
-        : {
-            titulo: "¿Enviar este reporte a la autoridad?",
-            texto: "Autoridad: MiAmbiente / ANAM. Quedará registrado con tu nombre.",
-            aceptar: "Enviar",
-          };
+    const pregunta = {
+      titulo: "¿Enviar este reporte a la autoridad?",
+      texto: "Autoridad: MiAmbiente / ANAM. Quedará registrado con tu nombre.",
+      aceptar: "Enviar",
+    };
     if (usuario && !(await pedirConfirmacion(pregunta))) return;
     setGuardando(true);
-    const error = await onCambiarEstado(report.id, estado);
+    const error = await onCambiarEstado(report.id, "enviado a autoridad");
     setAvisoEstado(error || "");
     if (!error) cargarHistorial();
     setGuardando(false);
@@ -355,8 +353,17 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
 
         <div className="detail-desc">{report.descripcion}</div>
 
+        {rechazado && (
+          <div role="status" style={{ background: "#fbe3e3", color: "#9b1c1c", borderRadius: 12, padding: "10px 12px", margin: "0 0 12px", fontSize: 13 }}>
+            <b style={{ display: "block" }}>Este reporte fue rechazado</b>
+            {report.motivoRechazo ? `Motivo: ${report.motivoRechazo}. ` : ""}
+            Solo tú lo ves: no aparece en el mapa ni en las listas.
+          </div>
+        )}
+
         {/* Confirmación de vecinos ("Yo también"): se guarda en la base de datos,
-            una por persona. Quien creó el reporte no puede confirmarlo. */}
+            una por persona. Quien creó el reporte no puede confirmarlo. Un rechazado no se confirma. */}
+        {!rechazado && (
         <div className={`confirm-card${confirmado ? " is-on" : ""}`}>
           <div className="confirm-count" key={report.confirmaciones}>{report.confirmaciones}</div>
           <div className="confirm-text">
@@ -380,6 +387,7 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
             </button>
           )}
         </div>
+        )}
         {avisoConfirmacion && (
           <p role="alert" style={{ margin: "-4px 0 12px", fontSize: 12, color: "var(--red)" }}>{avisoConfirmacion}</p>
         )}
@@ -582,7 +590,7 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
             {delMismoRio.map((r) => {
               const activo = esReporteActivo(r);
               let nota = "";
-              if (!activo) nota = r.estado === "atendido" ? " · Atendido" : " · Hace más de 30 días";
+              if (!activo) nota = ["atendido", "rechazado"].includes(r.estado) ? ` · ${etiquetaEstado[r.estado]}` : ` · Hace más de ${ventanaDias} días`;
               return (
                 <CircleMarker
                   key={r.id}
@@ -610,7 +618,7 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
           {activosDelRio === 1 ? "activo" : "activos"}
         </p>
         <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: 0 }}>
-          Cada punto es un reporte, ubicado según sus coordenadas GPS. Activo: sin atender y de los últimos 30 días.
+          Cada punto es un reporte, ubicado según sus coordenadas GPS. Activo: sin cerrar (nuevo, en revisión o enviado a la autoridad) y de los últimos {ventanaDias} días.
           Los puntos claros ya se atendieron o son más antiguos.
         </p>
       </div>
@@ -650,28 +658,18 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
           <div className="alert-box">⚠️ Alerta de foco crítico: múltiples reportes en este río</div>
         )}
 
-        {/* Estado del reporte (Opción A):
+        {/* Estado del reporte:
             - "nuevo": cualquier persona con sesión puede escalarlo a la autoridad.
-            - "enviado a autoridad" / "atendido": solo un administrador puede marcarlo
-              como atendido. Cada cambio queda en el historial. */}
-        {report.estado === "nuevo" ? (
-          <button className="submit-btn" style={{ marginTop: 14 }} disabled={guardando} onClick={() => cambiarEstado("enviado a autoridad")}>
+            - Los demás cambios (revisar, atender, rechazar) los hace un administrador en el
+              panel. Cada cambio queda en el historial. Un rechazado no muestra botón. */}
+        {report.estado === "nuevo" && (
+          <button className="submit-btn" style={{ marginTop: 14 }} disabled={guardando} onClick={escalar}>
             Escalar a autoridad (MiAmbiente / ANAM)
           </button>
-        ) : (
-          <button className="submit-btn" style={{ marginTop: 14, opacity: 0.6 }} disabled>
-            {report.estado === "atendido" ? "Atendido ✓" : "Ya enviado a MiAmbiente / ANAM"}
-          </button>
         )}
-
-        {esAdmin && report.estado !== "atendido" && (
-          <button
-            className="submit-btn"
-            style={{ marginTop: 10, background: "var(--gray-bg)", color: "var(--navy)", boxShadow: "none" }}
-            disabled={guardando}
-            onClick={() => cambiarEstado("atendido")}
-          >
-            Marcar como atendido (administrador)
+        {!rechazado && report.estado !== "nuevo" && (
+          <button className="submit-btn" style={{ marginTop: 14, opacity: 0.6 }} disabled>
+            {{ "en revisión": "En revisión por el equipo", atendido: "Atendido ✓" }[report.estado] ?? "Ya enviado a MiAmbiente / ANAM"}
           </button>
         )}
         {avisoEstado && (
@@ -689,12 +687,13 @@ function DetalleConReportes({ report, reports, focoCritico, tendencia, usuario, 
               <ul style={{ listStyle: "none", padding: 0, margin: "6px 0 0", display: "flex", flexDirection: "column", gap: 8 }}>
                 {historial.map((h, i) => (
                   <li key={`${h.creadoEn}-${i}`} style={{ fontSize: 12.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
-                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: h.estadoNuevo === "atendido" ? "var(--leve)" : "var(--teal)", marginTop: 5, flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: colorHistorial[h.estadoNuevo] ?? "var(--teal)", marginTop: 5, flexShrink: 0 }} />
                     <span>
                       <b>{etiquetaEstado[h.estadoNuevo] ?? h.estadoNuevo}</b>
                       <span style={{ color: "var(--text-secondary)" }}>
                         {" · "}por {h.usuarioNombre ?? "un usuario eliminado"} · {etiquetaDia(h.creadoEn)}, {horaCorta(h.creadoEn)}
                       </span>
+                      {h.motivo && <span style={{ display: "block", color: "var(--text-secondary)" }}>Motivo: {h.motivo}</span>}
                     </span>
                   </li>
                 ))}

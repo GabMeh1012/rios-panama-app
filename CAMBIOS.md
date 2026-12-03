@@ -8,7 +8,8 @@ El análisis completo del sistema, con cada punto por riesgo, está en `ANALISIS
 
 - **App:** React, carpeta `rios-panama-app 2.0`
 - **API:** Java y Spring Boot, carpeta `rios-panama-api`
-- **Base de datos:** PostgreSQL en Supabase, migraciones V1 a V13 (todas aplicadas)
+- **Base de datos:** PostgreSQL en Supabase, migraciones V1 a V17 (todas aplicadas)
+- **Panel de administración:** http://localhost:5173/admin.html (solo cuentas con el rol `ADMIN`)
 
 ## Resumen
 
@@ -138,6 +139,83 @@ Estas pruebas se ejecutaron fuera del proyecto y **no quedaron incluidas en él*
 - [ ] Probar cámara, galería, GPS y pop-ups en un celular.
 
 ---
+
+# 1b. Panel de administración
+
+Plan completo en `PLAN-ADMINISTRADOR.md`.
+
+| Fase | Estado |
+|---|---|
+| 0. Preparación | ✅ Copia en `respaldo-antes-panel-admin` (con el estado de la base) y plan y prototipo en GitHub |
+| 1. Base de datos | ✅ Migraciones escritas y probadas. **Todavía no aplicadas** |
+| 2. API | ✅ Activa (V14 a V17 aplicadas el 2 de diciembre) |
+| 3. App ciudadana | ✅ Hecha y probada |
+| 4. Panel | ✅ Hecho y probado: http://localhost:5173/admin.html |
+| 5. Pruebas y documentación | ✅ Terminada el 2 de diciembre |
+
+**Migraciones nuevas:**
+
+| Archivo | Cambio |
+|---|---|
+| `V14__estados_revision_rechazado.sql` | Estados `en revisión` y `rechazado` en reportes e historial; `historial_estados.motivo` (hasta 200 caracteres), obligatorio al rechazar |
+| `V15__configuracion_alertas.sql` | Tabla de una fila con la regla del foco: `min_reportes` (3, de 1 a 50), `ventana_dias` (30, de 1 a 365) y `campanita`, con RLS |
+| `V16__usuarios_bloqueados.sql` | `usuarios.bloqueado` y `bloqueado_en`; un administrador no puede estar bloqueado |
+| `V17__fuente_rios.sql` | `rios.fuente`: Alcaldía para Curundú y Río Abajo, ETESA para los demás |
+
+**Cómo se probaron:** en una base PostgreSQL temporal en la computadora (PGlite), aplicando de V1 a V17 en orden, con 35 comprobaciones de las reglas nuevas: todas correctas. No se ejecutaron en la base real.
+
+**Se aplican** al reiniciar la API con el código de la fase 2. Los datos existentes no cambian, salvo la fuente de cada río.
+
+**API (fase 2):**
+
+| Cambio | Detalle |
+|---|---|
+| Control de acceso | `ControlAcceso`: en cada petición comprueba en la base que la cuenta exista, no esté bloqueada y, para el panel, tenga el rol `ADMIN`. Quitar el rol o bloquear tiene efecto inmediato |
+| Rutas del panel (`/api/admin/...`) | Reportes (todos, incluidos los rechazados), estado de uno o varios, asignar río, historial, CSV, estadísticas, regla del foco y cuentas (rol y bloqueo) |
+| Estados | El panel cambia cualquier reporte abierto; uno cerrado (atendido o rechazado) solo se reabre. Rechazar exige motivo. Desde la app solo se puede escalar |
+| Rechazados | Fuera de la lista pública, de los focos y de "Yo también". Su autor los ve en `GET /api/reportes/mios` con el motivo |
+| Regla del foco | `GET /api/configuracion/alertas` (pública); los focos usan la regla guardada y cuentan como activos "nuevo", "en revisión" y "enviado a autoridad" |
+| Cuentas bloqueadas | No inician sesión ni crean, confirman, escalan, suben fotos o escriben |
+| Reglas de cuentas | Siempre queda un administrador; no se bloquea a un administrador ni se da el rol a una cuenta bloqueada |
+| Ríos | `GET /api/rios` incluye la fuente; crear un río exige ser administrador (en la base) |
+
+**Archivos nuevos:** `ControlAcceso`, `ConfiguracionService`, `AdminReporteService`, `AdminUsuarioService`, `AdminController`, `ConfiguracionController`, `EstadosReporte`, `ConfiguracionAlertas`, `ConfiguracionAlertasRepository` y `AdminDtos`.
+**Archivos modificados:** `Usuario`, `Rio`, `Reporte`, `ReporteRepository`, `RioRepository`, `UsuarioRepository`, `ReporteService`, `AuthService`, `ComunidadService`, `ReporteController`, `RioController`, `FotoController`, `ComunidadController`, `SeguridadConfig`, `CorsConfig` y los DTO `ReporteResponse`, `RioResponse` y `CambioEstadoResponse`.
+
+**App ciudadana (fase 3):**
+
+| Cambio | Detalle |
+|---|---|
+| Estados nuevos | "En revisión" y "Rechazado" en el detalle, el historial y "Mis reportes". Con "En revisión", el botón dice "En revisión por el equipo" en vez de Escalar |
+| Rechazados | No aparecen en el mapa ni en las listas. Su autor los ve en "Mis reportes" (ahora desde `/api/reportes/mios`) con el motivo; en su detalle hay un aviso y no se puede confirmar ni escalar |
+| Historial | Muestra el motivo de cada cambio. Se pide con la sesión, así el autor ve el de su reporte rechazado |
+| Regla del foco | Se lee de `/api/configuracion/alertas`: "activo", los conteos, la campanita, el cálculo de respaldo y los textos ("últimos N días") usan el mínimo y los días configurados. Sin servidor: 3 y 30 |
+| Botón de administrador | Se quitó "Marcar como atendido (administrador)": esas acciones pasan al panel |
+| Cuenta suspendida | Si un administrador la bloquea, la app cierra la sesión y muestra el aviso al abrirla o al intentar una acción |
+| "Mis reportes" | Muestra el estado de cada reporte |
+
+**Archivos:** `api.js`, `useReports.js`, `App.jsx`, `DetalleScreen.jsx` y `PerfilScreen.jsx`.
+**Cómo se probó:** la app nueva contra la API de la fase 2 en la base temporal, con el administrador actuando por la API: 19 de 19 comprobaciones (rechazado y motivo, en revisión, escalar, regla 1 y 365 aplicada también en el respaldo, cuenta suspendida). Las pruebas anteriores de la app (con la API simulada) siguen pasando.
+
+**Panel de administración (fase 4):** un segundo acceso del mismo proyecto (`admin.html`), con la misma API y base. Solo entran cuentas con el rol `ADMIN`; su sesión se guarda aparte de la de la app ciudadana.
+
+| Pantalla | Qué hace |
+|---|---|
+| Acceso | Inicio de sesión real; rechaza cuentas ciudadanas; "Mantener la sesión" |
+| Resumen | Nuevos (48 h), activos, focos y ríos con reportes activos, por zona de la base; mapa real; focos; recientes; campanita |
+| Reportes | Búsqueda sin tildes (río, zona, número, tipo, autor, descripción); filtros por los 5 estados, activos y sin identificar; orden; cambio en grupo (avisa cuáles no cambiarán) |
+| Detalle | Foto, descripción, tipos, marcas, confirmaciones, fecha, zona, autor (ver sus reportes, bloquear o desbloquear), mapa con el cauce, asignar río (ordenados por cercanía), historial con motivo; acciones según el estado (rechazar con motivo, en revisión, a la autoridad, atendido, reabrir) |
+| Ríos y ficha | Los 12 ríos de la base, filtros "Con foco crítico" y "Faltan datos"; ficha con datos y fuente, y estadísticas reales (por mes, tipo, estado, severidad y marcas) |
+| Ajustes | Regla del foco y campanita; administradores (dar o quitar el rol; nunca el último); cuentas bloqueadas; buscar cuentas; exportar CSV con filtros; cerrar sesión |
+
+En computadora: menú lateral y el detalle junto a la lista. En celular: barra inferior.
+
+**Archivos:** `admin.html`, `vite.config.js` y la carpeta `src/admin/` (`main.jsx`, `AdminApp.jsx`, `apiAdmin.js`, `util.js`, `componentes.jsx`, `admin.css` y `pantallas/`).
+**Cómo se probó:** el panel contra la API de la fase 2 en la base temporal: 56 de 56 comprobaciones (acceso, cifras contra la API, búsqueda, cada estado, motivo, grupo, asignar río, bloqueo, ficha, estadísticas, regla, roles, CSV, computadora y celular sin desbordes, sesión y pérdida del rol). Las pruebas de la app ciudadana siguen pasando.
+
+**Fase 5 (2 de diciembre):** con la API y la base **reales**, solo lecturas: V14 a V17 aplicadas sin fallas, regla del foco en 3 y 30, 12 ríos con fuente, 2 administradores, la lista pública sin rechazados y todas las rutas del panel rechazan a quien no inicia sesión (401). La app y el panel abren con los datos reales, sin errores ni peticiones fallidas. Las acciones del panel con la sesión de un administrador se probaron en la base temporal (fase 4), para no dejar datos de prueba en la base real. Se actualizaron `ANALISIS.md`, `CONTEXTO-RIOS-PTY.md`, `PLAN-ADMINISTRADOR.md` y el README.
+
+**Cómo se probó la API:** la API compilada se ejecutó contra una base PostgreSQL temporal (PGlite) con las 17 migraciones: 93 de 93 comprobaciones correctas (permisos, estados, motivo, grupo, asignar río, regla del foco, bloqueo, último administrador, CSV, estadísticas y lo que ya existía). La app ciudadana actual también funcionó contra esa API. No se usó la base real.
 
 # 2. Qué hay que cambiar
 

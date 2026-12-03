@@ -2,6 +2,7 @@
 
 **Fecha:** 2 de diciembre de 2026
 **Base:** prototipo `rios-pty-admin-prototipo.html` y decisiones del 2 de diciembre
+**Estado:** fases 0 a 4 terminadas y probadas; fase 5 (pruebas reales, documentos y GitHub) terminada el 2 de diciembre. El panel está en `/admin.html`.
 
 ## Decisiones tomadas
 

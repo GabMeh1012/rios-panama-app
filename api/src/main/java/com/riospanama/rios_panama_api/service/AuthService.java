@@ -129,15 +129,22 @@ public class AuthService {
             throw error(HttpStatus.UNAUTHORIZED, CREDENCIALES_INVALIDAS);
         }
         intentosLogin.olvidar(claveIntentos);
+        // Solo se avisa del bloqueo con la contraseña correcta: así no se revela qué cuentas existen.
+        if (usuario.isBloqueado()) {
+            throw error(HttpStatus.FORBIDDEN, ControlAcceso.CUENTA_SUSPENDIDA);
+        }
         return new AuthResponse(generarToken(usuario), aRespuesta(usuario));
     }
 
     // Datos del usuario dueño del token (GET /api/auth/yo).
     @Transactional(readOnly = true)
     public UsuarioResponse buscarPorId(Long id) {
-        return usuarioRepository.findById(id)
-                .map(AuthService::aRespuesta)
+        Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> error(HttpStatus.UNAUTHORIZED, "La sesión ya no es válida. Inicia sesión de nuevo."));
+        if (usuario.isBloqueado()) {
+            throw error(HttpStatus.FORBIDDEN, ControlAcceso.CUENTA_SUSPENDIDA);
+        }
+        return aRespuesta(usuario);
     }
 
     /** Devuelve qué regla no cumple la contraseña, o null si las cumple todas. */

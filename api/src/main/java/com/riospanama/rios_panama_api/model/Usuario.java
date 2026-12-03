@@ -34,6 +34,13 @@ public class Usuario {
     @Column(name = "creado_en", nullable = false, updatable = false)
     private Instant creadoEn;
 
+    // Cuenta bloqueada desde el panel (V16). No puede iniciar sesión ni hacer cambios.
+    @Column(nullable = false)
+    private boolean bloqueado = false;
+
+    @Column(name = "bloqueado_en")
+    private Instant bloqueadoEn;
+
     @PrePersist
     void antesDeGuardar() {
         if (creadoEn == null) {
@@ -58,4 +65,15 @@ public class Usuario {
 
     public Instant getCreadoEn() { return creadoEn; }
     public void setCreadoEn(Instant creadoEn) { this.creadoEn = creadoEn; }
+
+    public boolean isBloqueado() { return bloqueado; }
+    public Instant getBloqueadoEn() { return bloqueadoEn; }
+
+    // Bloquea o desbloquea la cuenta; la fecha va siempre de acuerdo con el estado (regla de V16).
+    public void setBloqueado(boolean bloqueado) {
+        this.bloqueado = bloqueado;
+        this.bloqueadoEn = bloqueado ? Instant.now() : null;
+    }
+
+    public boolean esAdministrador() { return "ADMIN".equals(rol); }
 }

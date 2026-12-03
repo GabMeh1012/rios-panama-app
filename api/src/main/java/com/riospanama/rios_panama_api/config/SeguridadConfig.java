@@ -34,7 +34,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
  * - Leer la Comunidad (canales y mensajes): libre.
  * - Crear reportes, escribir/borrar/reportar mensajes y consultar "quién soy":
  *   requiere iniciar sesión (token JWT).
- * - Crear ríos: solo administradores (rol ADMIN).
+ * - Crear ríos y el panel (/api/admin/**): solo administradores (rol ADMIN en la base de datos).
+ * - Una cuenta bloqueada no puede hacer cambios (ver ControlAcceso).
  *
  * La sesión no se guarda en el servidor: la app envía el token en cada petición
  * (cabecera "Authorization: Bearer <token>"). Así funciona igual en la web y,
@@ -56,7 +57,9 @@ public class SeguridadConfig {
                 .requestMatchers(HttpMethod.GET, "/api/reportes", "/api/rios", "/api/rios/focos-criticos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/reportes/*/historial").permitAll() // historial de estados: público
                 .requestMatchers(HttpMethod.GET, "/api/comunidad/**").permitAll()   // leer la Comunidad sin cuenta
-                .requestMatchers(HttpMethod.POST, "/api/rios").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/configuracion/alertas").permitAll() // regla del foco crítico
+                // Lo demás requiere sesión. Crear ríos y las rutas /api/admin/** exigen además el rol ADMIN,
+                // comprobado en la base de datos en cada petición (ver ControlAcceso).
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(convertidorRoles())));
         return http.build();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReports, esReporteActivo } from "./data/useReports";
-import { leerSesion, guardarSesion, borrarSesion, obtenerUsuarioActual, idDeCanal } from "./data/api";
+import { leerSesion, guardarSesion, borrarSesion, obtenerUsuarioActual, idDeCanal, esCuentaSuspendida } from "./data/api";
 import { useComunidad } from "./data/useComunidad";
 import { riosConocidos } from "./data/seedReports";
 import MapaScreen from "./components/MapaScreen";
@@ -44,6 +44,9 @@ export default function App() {
     confirmados,
     alternarConfirmacion,
     tendenciaUltimos30Dias,
+    regla,
+    misReportes,
+    cargarMisReportes,
   } = useReports(sesion);
   // Comunidad: canales por río con su último mensaje y los no leídos.
   const { canales, disponible: comunidadDisponible, cargarCanales, marcarVisto } = useComunidad(usuario?.id ?? null);
@@ -108,6 +111,7 @@ export default function App() {
       })
       .catch((error) => {
         if (error.status === 401) cerrarSesion();
+        else cuentaSuspendida(error, "mapa"); // un administrador bloqueó la cuenta
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -115,6 +119,15 @@ export default function App() {
   function cerrarSesion() {
     borrarSesion();
     setSesion(null);
+  }
+
+  // Si la API dice que la cuenta está suspendida, se cierra la sesión y se muestra el aviso
+  // en la pantalla de inicio de sesión. Devuelve true si era ese caso.
+  function cuentaSuspendida(error, destino) {
+    if (!esCuentaSuspendida(error)) return false;
+    cerrarSesion();
+    pedirLogin(destino, error.message);
+    return true;
   }
 
   // Lleva a la pantalla de login y, al entrar, vuelve a "destino".
@@ -212,6 +225,7 @@ export default function App() {
       }
       return null;
     } catch (error) {
+      if (cuentaSuspendida(error, "mapa")) return null;
       if (error.status === 401) {
         // La sesión venció: el reporte (con su foto) quedó guardado como pendiente
         // y se enviará solo al volver a iniciar sesión.
@@ -224,9 +238,9 @@ export default function App() {
     }
   }
 
-  // "Escalar a autoridad", "Marcar como atendido" y "Yo también" requieren iniciar
-  // sesión y se guardan en la base de datos. Después del login se vuelve al mismo
-  // detalle. Devuelven null si salió bien, o el mensaje de error para mostrarlo.
+  // "Escalar a autoridad" y "Yo también" requieren iniciar sesión y se guardan en la
+  // base de datos. Después del login se vuelve al mismo detalle. Devuelven null si
+  // salió bien, o el mensaje de error para mostrarlo.
   function sesionVencidaEnDetalle() {
     cerrarSesion();
     pedirLogin("detalle", "Tu sesión venció. Inicia sesión de nuevo.");
@@ -242,6 +256,7 @@ export default function App() {
       setSeleccionado((prev) => (prev && prev.id === id ? { ...prev, estado: actualizado.estado } : prev));
       return null;
     } catch (error) {
+      if (cuentaSuspendida(error, "mapa")) return null;
       if (error.status === 401) {
         sesionVencidaEnDetalle();
         return null;
@@ -260,6 +275,7 @@ export default function App() {
       setSeleccionado((prev) => (prev && prev.id === id ? { ...prev, confirmaciones: resultado.confirmaciones } : prev));
       return null;
     } catch (error) {
+      if (cuentaSuspendida(error, "mapa")) return null;
       if (error.status === 401) {
         sesionVencidaEnDetalle();
         return null;
@@ -329,6 +345,7 @@ export default function App() {
         pedirLogin("perfil");
         return;
       }
+      cargarMisReportes(); // trae los cambios de estado hechos desde el panel
       setPantalla("perfil");
       return;
     }
@@ -451,7 +468,7 @@ export default function App() {
       {pantalla === "perfil" && (
         <PerfilScreen
           usuario={usuario}
-          reports={reports}
+          misReportes={misReportes}
           onVerReporte={verDetalle}
           onLogout={handleLogout}
           onIrLogin={irLogin}
@@ -481,6 +498,8 @@ export default function App() {
           focoCritico={tieneFocoCritico(seleccionado.rio)}
           tendencia={tendenciaUltimos30Dias(seleccionado.rio)}
           usuario={usuario}
+          token={sesion?.token ?? null}
+          regla={regla}
           onCambiarEstado={handleCambiarEstado}
           confirmado={confirmados.includes(seleccionado.id)}
           onConfirmar={handleConfirmar}

@@ -25,5 +25,6 @@ public record ReporteResponse(
         int confirmaciones,       // cantidad real de filas en la tabla confirmaciones
         String estado,
         String autor,             // nombre del usuario; null si es anónimo
-        Long usuarioId) {         // id del autor ("Mis reportes" filtra por este dato); null si es anónimo
+        Long usuarioId,           // id del autor ("Mis reportes" filtra por este dato); null si es anónimo
+        String motivoRechazo) {   // solo en "Mis reportes", si el reporte fue rechazado; si no, null
 }

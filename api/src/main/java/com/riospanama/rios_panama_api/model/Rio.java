@@ -49,6 +49,13 @@ public class Rio {
     @Column(name = "uso_principal", columnDefinition = "text")
     private String usoPrincipal;
 
+    // De dónde sale la información general (V17).
+    @Column(length = 200)
+    private String fuente;
+
+    public String getFuente() { return fuente; }
+    public void setFuente(String fuente) { this.fuente = fuente; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

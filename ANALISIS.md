@@ -1,9 +1,11 @@
 # Ríos PTY 2.0: análisis del sistema
 
-**Fecha:** 1 de diciembre de 2026
+**Fecha:** 1 de diciembre de 2026 (actualizado el 2 de diciembre)
 **Alcance:** app (React), API (Spring Boot), base de datos y almacenamiento de fotos (Supabase)
 
 **Conclusión:** el flujo principal funciona de principio a fin: crear un reporte con foto, verlo, confirmarlo, escalarlo y conversar sobre el río. Faltan arreglos antes de presentar y, sobre todo, antes de publicar.
+
+**Actualización (2 de diciembre):** ya existe el panel de administración (`PLAN-ADMINISTRADOR.md`). Con él quedan resueltos A5 y, en parte, M13; y se decidió tratar como reales los reportes de ejemplo (A4).
 
 **Cómo se comprobó cada punto:**
 
@@ -66,8 +68,8 @@
 | A1 | Buscar sin tilde no encuentra nada ("curundu", "rio abajo") en Inicio, Ríos y Comunidad | 🔵 | 30 min | 🔧 |
 | A2 | El botón Atrás del navegador o del celular sale de la app | 🔵 | 2-3 h | 🔧 |
 | A3 | Si la app se abre con la API apagada, no se recupera sola al encenderla | 🔵 | 1-2 h | 🔧 |
-| A4 | Los reportes de ejemplo (98 de 102) no están identificados como tales | 🟢 🔵 | 1-2 h | 🔧 |
-| A5 | Nadie puede atender, corregir ni borrar reportes: no hay administradores | 🟢 | Con el panel | 🔧 |
+| A4 | Los reportes de ejemplo (98 de 102) no están identificados como tales | 🟢 🔵 | 1-2 h | ➖ Decidido: se tratan como reales |
+| A5 | Nadie podía atender, corregir ni rechazar reportes: no había administradores | 🟢 | Con el panel | ✔️ Resuelto con el panel |
 | A6 | Validaciones y límites pendientes en la API (detalle en el documento interno) | ⚪ | 1 día | 🔧 |
 
 ---
@@ -117,7 +119,7 @@
 
 **Si queda tiempo:** A4, A3 y M5.
 
-**Antes de publicar:** A2, A5 a A8, M8 a M17, reportes duplicados (V14), CORS, HTTPS y el límite de intentos detrás de un proxy.
+**Antes de publicar:** A2, A6 a A8, M8 a M17, reportes duplicados (V14), CORS, HTTPS y el límite de intentos detrás de un proxy.
 
 **Después:** los puntos de riesgo bajo.
 

@@ -24,6 +24,8 @@ public class CorsConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")); // PATCH: cambiar estado
         // "Authorization" lleva el token de sesión; "Content-Type" el JSON.
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // Para que el panel lea el nombre del archivo al descargar el CSV.
+        config.setExposedHeaders(List.of("Content-Disposition"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);

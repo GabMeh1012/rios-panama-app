@@ -21,7 +21,6 @@ import com.riospanama.rios_panama_api.model.Usuario;
 import com.riospanama.rios_panama_api.repository.ComentarioRepository;
 import com.riospanama.rios_panama_api.repository.ComentarioRepository.ResumenCanal;
 import com.riospanama.rios_panama_api.repository.RioRepository;
-import com.riospanama.rios_panama_api.repository.UsuarioRepository;
 
 /**
  * Comunidad: un canal por río más el canal "General".
@@ -39,14 +38,14 @@ public class ComunidadService {
 
     private final ComentarioRepository comentarioRepository;
     private final RioRepository rioRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final ControlAcceso acceso;
 
     public ComunidadService(ComentarioRepository comentarioRepository,
                             RioRepository rioRepository,
-                            UsuarioRepository usuarioRepository) {
+                            ControlAcceso acceso) {
         this.comentarioRepository = comentarioRepository;
         this.rioRepository = rioRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.acceso = acceso;
     }
 
     /**
@@ -136,8 +135,7 @@ public class ComunidadService {
         if (texto.length() > TEXTO_MAXIMO) {
             throw error(HttpStatus.BAD_REQUEST, "El mensaje puede tener como máximo " + TEXTO_MAXIMO + " caracteres.");
         }
-        Usuario autor = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> error(HttpStatus.UNAUTHORIZED, "La sesión ya no es válida. Inicia sesión de nuevo."));
+        Usuario autor = acceso.activo(usuarioId);
         Instant limite = Instant.now().minusSeconds(SEGUNDOS_ENTRE_MENSAJES);
         if (comentarioRepository.existsByUsuarioIdAndCreadoEnAfter(usuarioId, limite)) {
             throw error(HttpStatus.TOO_MANY_REQUESTS, "Vas muy rápido: espera unos segundos antes de enviar otro mensaje.");
@@ -150,9 +148,10 @@ public class ComunidadService {
         return aRespuesta(comentarioRepository.save(comentario));
     }
 
-    // Borra un mensaje. Solo su autor o un administrador.
+    // Borra un mensaje. Solo su autor o un administrador (comprobado en la base de datos).
     @Transactional
-    public void borrar(Long mensajeId, Long usuarioId, boolean esAdmin) {
+    public void borrar(Long mensajeId, Long usuarioId) {
+        boolean esAdmin = acceso.activo(usuarioId).esAdministrador();
         Comentario comentario = comentarioRepository.findById(mensajeId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Ese mensaje ya no existe."));
         boolean esAutor = comentario.getUsuario() != null && comentario.getUsuario().getId().equals(usuarioId);
@@ -165,6 +164,7 @@ public class ComunidadService {
     // Reporta un mensaje como inapropiado. Al llegar a 3 personas, se oculta para todos.
     @Transactional
     public void reportar(Long mensajeId, Long usuarioId) {
+        acceso.activo(usuarioId);
         Comentario comentario = comentarioRepository.findById(mensajeId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Ese mensaje ya no existe."));
         if (comentario.getUsuario() != null && comentario.getUsuario().getId().equals(usuarioId)) {

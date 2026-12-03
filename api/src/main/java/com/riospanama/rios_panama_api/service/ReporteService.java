@@ -1,11 +1,13 @@
 package com.riospanama.rios_panama_api.service;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -18,58 +20,74 @@ import com.riospanama.rios_panama_api.dto.CambioEstadoResponse;
 import com.riospanama.rios_panama_api.dto.ConfirmacionResponse;
 import com.riospanama.rios_panama_api.dto.ReporteRequest;
 import com.riospanama.rios_panama_api.dto.ReporteResponse;
+import com.riospanama.rios_panama_api.model.EstadosReporte;
 import com.riospanama.rios_panama_api.model.Marca;
 import com.riospanama.rios_panama_api.model.Reporte;
 import com.riospanama.rios_panama_api.model.TipoContaminacion;
 import com.riospanama.rios_panama_api.model.Usuario;
 import com.riospanama.rios_panama_api.repository.MarcaRepository;
 import com.riospanama.rios_panama_api.repository.ReporteRepository;
+import com.riospanama.rios_panama_api.repository.ReporteRepository.MotivoRechazo;
 import com.riospanama.rios_panama_api.repository.RioRepository;
 import com.riospanama.rios_panama_api.repository.TipoContaminacionRepository;
-import com.riospanama.rios_panama_api.repository.UsuarioRepository;
 
+/**
+ * Reportes de la app ciudadana: listar, crear, "Yo también", escalar a la autoridad e historial.
+ * Las acciones del panel de administración están en AdminReporteService.
+ *
+ * Los reportes rechazados no se muestran al público: solo los ven su autor ("Mis reportes",
+ * con el motivo) y los administradores.
+ */
 @Service
 public class ReporteService {
 
-    private static final ZoneId ZONA_PANAMA = ZoneId.of("America/Panama");
-    private static final String SIN_RIO = "Punto sin identificar";
-    private static final String POR_CONFIRMAR = "Por confirmar";
-    private static final Set<String> ESTADOS = Set.of("nuevo", "enviado a autoridad", "atendido");
+    static final ZoneId ZONA_PANAMA = ZoneId.of("America/Panama");
+    static final String SIN_RIO = "Punto sin identificar";
+    static final String POR_CONFIRMAR = "Por confirmar";
+    static final String NO_EXISTE = "Ese reporte no existe.";
 
     private final ReporteRepository reporteRepository;
     private final RioRepository rioRepository;
     private final TipoContaminacionRepository tipoRepository;
     private final MarcaRepository marcaRepository;
-    private final UsuarioRepository usuarioRepository;
     private final FotoService fotoService;
+    private final ControlAcceso acceso;
 
     public ReporteService(ReporteRepository reporteRepository,
                           RioRepository rioRepository,
                           TipoContaminacionRepository tipoRepository,
                           MarcaRepository marcaRepository,
-                          UsuarioRepository usuarioRepository,
-                          FotoService fotoService) {
+                          FotoService fotoService,
+                          ControlAcceso acceso) {
         this.reporteRepository = reporteRepository;
         this.rioRepository = rioRepository;
         this.tipoRepository = tipoRepository;
         this.marcaRepository = marcaRepository;
-        this.usuarioRepository = usuarioRepository;
         this.fotoService = fotoService;
+        this.acceso = acceso;
     }
 
+    // Lista pública: todos menos los rechazados.
     @Transactional(readOnly = true)
     public List<ReporteResponse> listar() {
-        return reporteRepository.findAllByOrderByCreadoEnDesc().stream()
-                .map(this::aRespuesta)
+        return reporteRepository.findByEstadoNotOrderByCreadoEnDesc(EstadosReporte.RECHAZADO).stream()
+                .map(r -> aRespuesta(r, null))
                 .toList();
+    }
+
+    // "Mis reportes": los de la persona, incluidos los rechazados con su motivo.
+    @Transactional(readOnly = true)
+    public List<ReporteResponse> mios(Long usuarioId) {
+        acceso.existente(usuarioId);
+        List<Reporte> reportes = reporteRepository.findByUsuario_IdOrderByCreadoEnDesc(usuarioId);
+        Map<Long, String> motivos = motivosDeRechazo(reporteRepository, reportes);
+        return reportes.stream().map(r -> aRespuesta(r, motivos.get(r.getId()))).toList();
     }
 
     // usuarioId: el usuario que inició sesión (sale del token). El reporte queda a su nombre.
     @Transactional
     public ReporteResponse crear(ReporteRequest req, Long usuarioId) {
-        Usuario autor = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "La sesión ya no es válida. Inicia sesión de nuevo."));
+        Usuario autor = acceso.activo(usuarioId);
 
         // La foto es obligatoria: debe ser una foto subida antes con POST /api/fotos
         // (así se sabe que está achicada y guardada en el almacenamiento del proyecto).
@@ -116,16 +134,16 @@ public class ReporteService {
             }
         }
 
-        return aRespuesta(reporteRepository.save(reporte));
+        return aRespuesta(reporteRepository.save(reporte), null);
     }
 
     // ----- "Yo también" -----
-
     // Confirma un reporte a nombre de la persona (una vez; repetirlo no suma de nuevo).
-    // No se puede confirmar un reporte propio.
+    // No se puede confirmar un reporte propio ni uno rechazado.
     @Transactional
     public ConfirmacionResponse confirmar(Long reporteId, Long usuarioId) {
-        Reporte reporte = buscarReporte(reporteId);
+        acceso.activo(usuarioId);
+        Reporte reporte = buscarVisible(reporteId);
         if (reporte.getUsuario() != null && reporte.getUsuario().getId().equals(usuarioId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No puedes confirmar tu propio reporte.");
         }
@@ -135,7 +153,8 @@ public class ReporteService {
 
     @Transactional
     public ConfirmacionResponse quitarConfirmacion(Long reporteId, Long usuarioId) {
-        buscarReporte(reporteId);
+        acceso.activo(usuarioId);
+        buscarVisible(reporteId);
         reporteRepository.quitarConfirmacion(reporteId, usuarioId);
         return new ConfirmacionResponse(reporteId, reporteRepository.contarConfirmaciones(reporteId), false);
     }
@@ -145,87 +164,136 @@ public class ReporteService {
         return reporteRepository.idsConfirmadosPor(usuarioId);
     }
 
-    // ----- Estado del reporte (Opción A) -----
-    //   * Cualquier persona con sesión: "nuevo" -> "enviado a autoridad" (Escalar a autoridad).
-    //   * Solo un ADMIN: marcar "atendido" o corregir cualquier estado.
-    // Cada cambio queda en historial_estados (quién, de qué estado a cuál y cuándo).
+    // ----- Escalar a la autoridad (app ciudadana) -----
+    // Cualquier persona con sesión puede pasar un reporte de "nuevo" a "enviado a autoridad".
+    // Los demás cambios de estado se hacen desde el panel de administración.
     @Transactional
-    public ReporteResponse cambiarEstado(Long reporteId, String nuevoEstado, Long usuarioId, boolean esAdmin) {
-        if (nuevoEstado == null || !ESTADOS.contains(nuevoEstado)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado no válido.");
-        }
-        Reporte reporte = buscarReporte(reporteId);
-        String anterior = reporte.getEstado();
-        if (anterior.equals(nuevoEstado)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El reporte ya está en ese estado.");
-        }
-        boolean escalarComoCiudadano = "nuevo".equals(anterior) && "enviado a autoridad".equals(nuevoEstado);
-        if (!esAdmin && !escalarComoCiudadano) {
+    public ReporteResponse escalar(Long reporteId, String nuevoEstado, Long usuarioId) {
+        if (!EstadosReporte.ENVIADO.equals(nuevoEstado)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo un administrador puede marcar un reporte como atendido o cambiar su estado.");
+                    "Desde la app solo se puede enviar un reporte a la autoridad.");
         }
-        usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "La sesión ya no es válida. Inicia sesión de nuevo."));
-
-        reporte.setEstado(nuevoEstado);
+        acceso.activo(usuarioId);
+        Reporte reporte = buscarVisible(reporteId);
+        String anterior = reporte.getEstado();
+        if (EstadosReporte.ENVIADO.equals(anterior)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El reporte ya fue enviado a la autoridad.");
+        }
+        if (!EstadosReporte.NUEVO.equals(anterior)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    EstadosReporte.EN_REVISION.equals(anterior)
+                            ? "El equipo ya está revisando este reporte."
+                            : "Este reporte ya está cerrado.");
+        }
+        reporte.setEstado(EstadosReporte.ENVIADO);
         reporteRepository.saveAndFlush(reporte);
-        reporteRepository.registrarCambioDeEstado(reporteId, usuarioId, anterior, nuevoEstado);
-        return aRespuesta(reporte);
+        reporteRepository.registrarCambioDeEstado(reporteId, usuarioId, anterior, EstadosReporte.ENVIADO, null);
+        return aRespuesta(reporte, null);
     }
 
+    // Historial de estados. El de un reporte rechazado solo lo ven su autor y los administradores.
     @Transactional(readOnly = true)
-    public List<CambioEstadoResponse> historial(Long reporteId) {
-        buscarReporte(reporteId);
-        return reporteRepository.historial(reporteId).stream()
-                .map(h -> new CambioEstadoResponse(h.getEstadoAnterior(), h.getEstadoNuevo(), h.getUsuarioNombre(), h.getCreadoEn()))
+    public List<CambioEstadoResponse> historial(Long reporteId, Long usuarioId) {
+        Reporte reporte = buscarReporte(reporteId);
+        if (EstadosReporte.RECHAZADO.equals(reporte.getEstado())) {
+            boolean esAutor = usuarioId != null && reporte.getUsuario() != null
+                    && reporte.getUsuario().getId().equals(usuarioId);
+            if (!esAutor && !acceso.esAdministrador(usuarioId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXISTE);
+            }
+        }
+        return historialDe(reporteRepository, reporteId);
+    }
+
+    static List<CambioEstadoResponse> historialDe(ReporteRepository repositorio, Long reporteId) {
+        return repositorio.historial(reporteId).stream()
+                .map(h -> new CambioEstadoResponse(h.getEstadoAnterior(), h.getEstadoNuevo(),
+                        h.getUsuarioNombre(), h.getMotivo(), h.getCreadoEn()))
                 .toList();
     }
 
     private Reporte buscarReporte(Long reporteId) {
         return reporteRepository.findConDetalleById(reporteId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ese reporte no existe."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXISTE));
     }
 
-    // Convierte la entidad al formato JSON que espera React.
-    private ReporteResponse aRespuesta(Reporte r) {
-        List<String> tipos = r.getTipos().stream()
+    // Un reporte que el público puede ver: los rechazados se tratan como si no existieran.
+    private Reporte buscarVisible(Long reporteId) {
+        Reporte reporte = buscarReporte(reporteId);
+        if (EstadosReporte.RECHAZADO.equals(reporte.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXISTE);
+        }
+        return reporte;
+    }
+
+    // ----- Conversión al formato que espera la app (también la usa el panel) -----
+
+    static Map<Long, String> motivosDeRechazo(ReporteRepository repositorio, List<Reporte> reportes) {
+        List<Long> rechazados = reportes.stream()
+                .filter(r -> EstadosReporte.RECHAZADO.equals(r.getEstado()))
+                .map(Reporte::getId)
+                .toList();
+        if (rechazados.isEmpty()) return Map.of();
+        return repositorio.motivosDeRechazo(rechazados).stream()
+                .filter(m -> m.getMotivo() != null)
+                .collect(Collectors.toMap(MotivoRechazo::getReporteId, MotivoRechazo::getMotivo));
+    }
+
+    static List<String> tiposDe(Reporte r) {
+        return r.getTipos().stream()
                 .sorted(Comparator.comparing(TipoContaminacion::getId))
                 .map(TipoContaminacion::getNombre)
                 .toList();
+    }
 
-        List<String> marcas = new ArrayList<>(
-                r.getMarcas().stream().map(Marca::getNombre).sorted().toList());
+    static List<String> marcasDe(Reporte r) {
+        List<String> marcas = new ArrayList<>(r.getMarcas().stream().map(Marca::getNombre).sorted().toList());
         if (r.getOtraMarca() != null && !r.getOtraMarca().isBlank()) {
             Arrays.stream(r.getOtraMarca().split(";"))
                     .map(String::trim)
                     .filter(s -> !s.isEmpty())
                     .forEach(marcas::add);
         }
+        return marcas.isEmpty() ? null : marcas;
+    }
 
-        // React usa provincia y corregimiento como texto (nunca deben ser null).
-        boolean conRio = r.getRio() != null;
-        String nombreRio = conRio ? r.getRio().getNombre() : SIN_RIO;
-        String provincia = conRio && r.getRio().getProvincia() != null ? r.getRio().getProvincia() : POR_CONFIRMAR;
-        String corregimiento = conRio && r.getRio().getCorregimiento() != null ? r.getRio().getCorregimiento() : POR_CONFIRMAR;
+    static String nombreRio(Reporte r) {
+        return r.getRio() != null ? r.getRio().getNombre() : SIN_RIO;
+    }
 
+    // React usa provincia y corregimiento como texto (nunca deben ser null).
+    static String provinciaDe(Reporte r) {
+        return r.getRio() != null && r.getRio().getProvincia() != null ? r.getRio().getProvincia() : POR_CONFIRMAR;
+    }
+
+    static String corregimientoDe(Reporte r) {
+        return r.getRio() != null && r.getRio().getCorregimiento() != null ? r.getRio().getCorregimiento() : POR_CONFIRMAR;
+    }
+
+    static LocalDate fechaDe(Reporte r) {
+        return r.getCreadoEn().atZone(ZONA_PANAMA).toLocalDate();
+    }
+
+    private static ReporteResponse aRespuesta(Reporte r, String motivoRechazo) {
+        List<String> tipos = tiposDe(r);
         return new ReporteResponse(
                 r.getId(),
-                nombreRio,
-                provincia,
-                corregimiento,
+                nombreRio(r),
+                provinciaDe(r),
+                corregimientoDe(r),
                 r.getLat(),
                 r.getLng(),
                 tipos,
                 tipos.isEmpty() ? null : tipos.get(0),
-                marcas.isEmpty() ? null : marcas,
+                marcasDe(r),
                 r.getSeveridad(),
                 r.getDescripcion(),
                 r.getFotoUrl(),
-                r.getCreadoEn().atZone(ZONA_PANAMA).toLocalDate(),
+                fechaDe(r),
                 r.getConfirmaciones(),
                 r.getEstado(),
                 r.getUsuario() != null ? r.getUsuario().getNombre() : null,
-                r.getUsuario() != null ? r.getUsuario().getId() : null);
+                r.getUsuario() != null ? r.getUsuario().getId() : null,
+                motivoRechazo);
     }
 }

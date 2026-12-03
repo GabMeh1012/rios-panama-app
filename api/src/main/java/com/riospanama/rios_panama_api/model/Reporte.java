@@ -48,7 +48,7 @@ public class Reporte {
     @Column(nullable = false, length = 10)
     private String severidad;
 
-    // nuevo | enviado a autoridad | atendido
+    // nuevo | en revisión | enviado a autoridad | atendido | rechazado (ver EstadosReporte)
     @Column(nullable = false, length = 30)
     private String estado = "nuevo";
 

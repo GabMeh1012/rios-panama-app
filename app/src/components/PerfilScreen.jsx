@@ -1,6 +1,9 @@
+import { etiquetaEstado } from "../data/useReports";
+
 const labelSeveridad = { critico: "Crítico", moderado: "Moderado", leve: "Leve" };
 
-export default function PerfilScreen({ usuario, reports, onVerReporte, onLogout, onIrLogin }) {
+// misReportes: los de esta persona, desde la API (incluye los rechazados con su motivo).
+export default function PerfilScreen({ usuario, misReportes = [], onVerReporte, onLogout, onIrLogin }) {
   if (!usuario) {
     return (
       <div className="screen">
@@ -17,9 +20,6 @@ export default function PerfilScreen({ usuario, reports, onVerReporte, onLogout,
   }
 
   const iniciales = usuario.nombre.slice(0, 2).toUpperCase();
-  // Reportes creados por este usuario: la API guarda quién creó cada reporte
-  // (usuarioId), así la lista se mantiene aunque se recargue la página.
-  const misReportes = reports.filter((r) => r.usuarioId != null && r.usuarioId === usuario.id);
 
   return (
     <div className="screen">
@@ -66,6 +66,10 @@ export default function PerfilScreen({ usuario, reports, onVerReporte, onLogout,
                 <p className="card-title">{r.rio}</p>
                 <p className="card-sub">
                   {labelSeveridad[r.severidad]} · {r.tipos ? r.tipos.join(", ") : r.tipo} · {r.fecha}
+                </p>
+                <p className="card-sub" style={{ marginTop: 2, fontWeight: 600, color: r.estado === "rechazado" ? "var(--critico)" : "var(--teal)" }}>
+                  {etiquetaEstado[r.estado] ?? r.estado}
+                  {r.estado === "rechazado" && r.motivoRechazo ? `: ${r.motivoRechazo}` : ""}
                 </p>
               </div>
             </div>

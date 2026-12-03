@@ -18,5 +18,6 @@ public record RioResponse(
         String superficie,
         String longitud,
         String vertiente,
-        String usoPrincipal) {
+        String usoPrincipal,
+        String fuente) {          // de dónde sale la información general (V17)
 }

@@ -7,6 +7,8 @@ import {
   obtenerMisConfirmaciones,
   cambiarEstadoReporte,
   obtenerFocosCriticos,
+  obtenerMisReportes,
+  obtenerReglaFoco,
   subirFoto,
   mensajeDeError,
 } from "./api";
@@ -30,16 +32,36 @@ function leerLocal(clave) {
   }
 }
 
-// Un reporte cuenta para la alerta de foco crítico si sigue abierto (no ha
-// sido atendido) y es de los últimos 30 días (días de Panamá, como en la API).
+// Estados de un reporte (los mismos de la API) y su nombre en pantalla.
+export const etiquetaEstado = {
+  nuevo: "Nuevo",
+  "en revisión": "En revisión",
+  "enviado a autoridad": "Enviado a la autoridad",
+  atendido: "Atendido",
+  rechazado: "Rechazado",
+};
+// Abiertos: los que cuentan como "activos" para el foco crítico.
+const ESTADOS_ABIERTOS = new Set(["nuevo", "en revisión", "enviado a autoridad"]);
+
+// Regla del foco crítico. La configura un administrador en el panel y la app la pide a
+// la API al cargar los reportes; si la API no responde, se usan 3 reportes y 30 días.
+const REGLA_POR_DEFECTO = { minReportes: 3, ventanaDias: 30 };
+let reglaFoco = REGLA_POR_DEFECTO;
+
+export function reglaFocoActual() {
+  return reglaFoco;
+}
+
+// Un reporte es activo si sigue abierto (nuevo, en revisión o enviado a la autoridad)
+// y es de hoy o de los N días anteriores (días de Panamá), igual que en la API.
 export function esReporteActivo(r) {
-  return r.estado !== "atendido" && r.fecha >= diaPanama(30);
+  return ESTADOS_ABIERTOS.has(r.estado) && r.fecha >= diaPanama(reglaFoco.ventanaDias);
 }
 
 // Nombre que da la API a los reportes sin río. No es un río: no cuenta como foco crítico.
 const SIN_RIO = "Punto sin identificar";
 
-// Ríos con foco crítico: 3 o más reportes activos sobre el mismo río.
+// Ríos con foco crítico: el mínimo de reportes activos sobre el mismo río.
 // Es solo el RESPALDO para cuando la API no responde; lo normal es usar
 // GET /api/rios/focos-criticos (ver cargarFocos en useReports).
 export function riosConFocoCritico(reports) {
@@ -48,7 +70,7 @@ export function riosConFocoCritico(reports) {
     conteo[r.rio] = (conteo[r.rio] || 0) + 1;
   });
   return Object.entries(conteo)
-    .filter(([, total]) => total >= 3)
+    .filter(([, total]) => total >= reglaFoco.minReportes)
     .map(([rio, total]) => ({ rio, total }))
     .sort((a, b) => b.total - a.total || a.rio.localeCompare(b.rio, "es"));
 }
@@ -143,6 +165,11 @@ export function useReports(sesion) {
   // Ids de los reportes que la persona con sesión ya confirmó ("Yo también").
   // Vienen de la base de datos, así se ven igual en cualquier dispositivo.
   const [confirmados, setConfirmados] = useState([]);
+  // Regla del foco crítico vigente (también queda en reglaFoco, que usan esReporteActivo y el respaldo).
+  const [regla, setRegla] = useState(REGLA_POR_DEFECTO);
+  // "Mis reportes" desde la API (incluye los rechazados con su motivo). null = no disponible:
+  // entonces la app los filtra de la lista pública.
+  const [misReportesServidor, setMisReportesServidor] = useState(null);
 
   const token = sesion?.token ?? null;
   const usuarioId = sesion?.usuario?.id ?? null;
@@ -177,7 +204,41 @@ export function useReports(sesion) {
     if (pedido === pedidoFocos.current) setFocosServidor(focos);
   }
 
+  // Pide la regla del foco que configuró el administrador. Si falla, se mantiene la que había.
+  async function cargarRegla() {
+    try {
+      const r = await obtenerReglaFoco();
+      if (Number.isInteger(r?.minReportes) && Number.isInteger(r?.ventanaDias)) {
+        reglaFoco = { minReportes: r.minReportes, ventanaDias: r.ventanaDias };
+        setRegla(reglaFoco); // vuelve a dibujar las pantallas con la regla nueva
+      }
+    } catch {
+      // Sin servidor: se usa la regla anterior (al abrir la app, 3 reportes y 30 días).
+    }
+  }
+
+  // "Mis reportes" de la persona con sesión, desde la API (con los rechazados y su motivo).
+  async function cargarMisReportes() {
+    const { token: tokenActual } = sesionRef.current;
+    if (!tokenActual) {
+      setMisReportesServidor(null);
+      return;
+    }
+    try {
+      const lista = await obtenerMisReportes(tokenActual);
+      if (sesionRef.current.token === tokenActual) setMisReportesServidor(lista);
+    } catch {
+      setMisReportesServidor(null);
+    }
+  }
+
+  useEffect(() => {
+    cargarMisReportes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
   async function cargarReportes() {
+    cargarRegla();
     cargarFocos();
     try {
       const res = await fetch(`${API_URL}/reportes`);
@@ -294,6 +355,7 @@ export function useReports(sesion) {
         setReports((prev) => [creado, ...prev]);
         setServidorDisponible(true);
         cargarFocos();
+        cargarMisReportes();
         return creado;
       } catch (error) {
         if (error.fotoUrl) pendiente = { ...pendiente, fotoUrl: error.fotoUrl, fotoDataUrl: undefined };
@@ -318,18 +380,22 @@ export function useReports(sesion) {
     return riosCriticos.some((c) => c.rio === rio);
   }
 
-  // Cambia el estado de un reporte en la base de datos y devuelve el reporte actualizado.
-  // "enviado a autoridad" (Escalar): cualquier persona con sesión, si el reporte es "nuevo".
-  // "atendido": solo un administrador. Si la API lo rechaza, lanza el error (con su mensaje).
+  // "Escalar a la autoridad": pasa un reporte de "nuevo" a "enviado a autoridad" y devuelve el
+  // reporte actualizado. Los demás cambios de estado se hacen en el panel de administración.
+  // Si la API lo rechaza, lanza el error (con su mensaje).
   async function cambiarEstado(id, estado) {
     if (!token) throw errorDeSesion();
     const actualizado = await cambiarEstadoReporte(id, estado, token);
-    setReports((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, ...actualizado, foto: r.foto ?? actualizado.foto } : r))
-    );
+    const unir = (lista) => lista.map((r) => (r.id === id ? { ...r, ...actualizado, foto: r.foto ?? actualizado.foto } : r));
+    setReports(unir);
+    setMisReportesServidor((prev) => (prev ? unir(prev) : prev));
     cargarFocos();
     return actualizado;
   }
+
+  // "Mis reportes": los de la API (con los rechazados) o, sin servidor, los de la lista pública.
+  const misReportes =
+    misReportesServidor ?? (usuarioId == null ? [] : reports.filter((r) => r.usuarioId != null && r.usuarioId === usuarioId));
 
   // Confirma (o retira la confirmación de) un reporte en la base de datos.
   // Devuelve { reporteId, confirmaciones, confirmado } con el total real.
@@ -373,5 +439,8 @@ export function useReports(sesion) {
     confirmados,
     alternarConfirmacion,
     tendenciaUltimos30Dias,
+    regla, // { minReportes, ventanaDias } del foco crítico
+    misReportes,
+    cargarMisReportes,
   };
 }

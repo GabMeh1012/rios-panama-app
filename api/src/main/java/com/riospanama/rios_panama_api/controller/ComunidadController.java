@@ -69,8 +69,7 @@ public class ComunidadController {
     @DeleteMapping("/mensajes/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void borrar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        boolean esAdmin = "ADMIN".equals(jwt.getClaimAsString("rol"));
-        comunidadService.borrar(id, Long.valueOf(jwt.getSubject()), esAdmin);
+        comunidadService.borrar(id, Long.valueOf(jwt.getSubject()));
     }
 
     // POST /api/comunidad/mensajes/12/reportar -> 204. Una vez por persona.
